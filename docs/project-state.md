@@ -4,9 +4,9 @@ Objetivo: API local de incidencias con Swagger en `/docs`.
 Decisiones: SQLite parametrizado; sin autenticación, PII ni secretos; puerto privado.
 Decisión US-03: actualización y auditoría como una única operación consistente.
 Alcance: POST/GET/PATCH según `specs/spec.md`; infraestructura y especificación aprobadas.
-Estado: implementación pendiente; `app/` y `tests/` no existen.
-Pruebas: no ejecutadas; no hay archivos de pruebas disponibles.
-Próximo paso: P2 implementa US-01 y US-02 en `app/main.py` y `app/db.py`, usando `TICKET_DB`.
+Estado: US-01 y US-02 implementadas en `app/main.py` y `app/db.py`; US-03 pendiente.
+Pruebas: no hay archivos de pruebas; Ruff y comprobación HTTP focalizada pasan. `pytest` no encontró pruebas.
+Próximo paso: P3 crea pruebas de US-01 y US-02 con base temporal.
 Luego: P3 prueba US-01/US-02; P5 implementa US-03; P4 revisa seguridad; P6 valida CI.
 
 # Plan de traspasos
