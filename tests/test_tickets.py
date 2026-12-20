@@ -127,6 +127,21 @@ def test_update_ticket_status_rejects_invalid_payload(
     assert audit_count == 0
 
 
+def test_update_ticket_status_rejects_invalid_status(
+    client: TestClient, tmp_path
+):
+    created = create_ticket(client)
+
+    response = client.patch(
+        f"/tickets/{created['id']}/status", json={"status": "closed"}
+    )
+
+    assert response.status_code == 422
+    with sqlite3.connect(tmp_path / "tickets.db") as connection:
+        audit_count = connection.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+    assert audit_count == 0
+
+
 def test_update_ticket_status_returns_404_without_audit(client: TestClient, tmp_path):
     response = client.patch("/tickets/not-found/status", json={"status": "resolved"})
 
