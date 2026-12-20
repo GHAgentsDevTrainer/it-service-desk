@@ -32,6 +32,12 @@ class Ticket(TicketCreate):
     status: Status
 
 
+class TicketStatusUpdate(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    status: Status
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.initialize_database()
@@ -62,6 +68,14 @@ def list_tickets() -> list[Ticket]:
 @app.get("/tickets/{ticket_id}", response_model=Ticket)
 def get_ticket(ticket_id: str) -> Ticket:
     ticket = db.get_ticket(ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return Ticket(**ticket)
+
+
+@app.patch("/tickets/{ticket_id}/status", response_model=Ticket)
+def update_ticket_status(ticket_id: str, status_update: TicketStatusUpdate) -> Ticket:
+    ticket = db.update_ticket_status(ticket_id, status_update.status)
     if ticket is None:
         raise HTTPException(status_code=404, detail="Ticket not found")
     return Ticket(**ticket)
