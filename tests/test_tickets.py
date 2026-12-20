@@ -60,8 +60,7 @@ def test_create_ticket_rejects_invalid_payload(client: TestClient, payload: dict
 def test_list_tickets_returns_empty_list(client: TestClient):
     response = client.get("/tickets")
 
-    #assert response.status_code == 200
-    assert response.status_code == 666
+    assert response.status_code == 200
     assert response.json() == []
 
 
