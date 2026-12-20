@@ -32,6 +32,16 @@ def initialize_database() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_id TEXT NOT NULL,
+                old_status TEXT NOT NULL,
+                new_status TEXT NOT NULL
+            )
+            """
+        )
         connection.commit()
 
 
@@ -77,3 +87,37 @@ def get_ticket(ticket_id: str) -> dict[str, Any] | None:
             (ticket_id,),
         ).fetchone()
     return dict(row) if row else None
+
+
+def update_ticket_status(ticket_id: str, new_status: str) -> dict[str, Any] | None:
+    with get_connection() as connection:
+        connection.execute("BEGIN")
+        row = connection.execute(
+            """
+            SELECT id, title, description, priority, status
+            FROM tickets
+            WHERE id = ?
+            """,
+            (ticket_id,),
+        ).fetchone()
+        if row is None:
+            connection.rollback()
+            return None
+
+        old_status = row["status"]
+        connection.execute(
+            "UPDATE tickets SET status = ? WHERE id = ?",
+            (new_status, ticket_id),
+        )
+        connection.execute(
+            """
+            INSERT INTO audit (ticket_id, old_status, new_status)
+            VALUES (?, ?, ?)
+            """,
+            (ticket_id, old_status, new_status),
+        )
+        connection.commit()
+
+    ticket = dict(row)
+    ticket["status"] = new_status
+    return ticket

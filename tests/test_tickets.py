@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,9 +51,7 @@ def test_create_ticket_returns_created_record(client: TestClient):
         {"title": "x", "description": "x", "priority": 1},
     ],
 )
-def test_create_ticket_rejects_invalid_payload(
-    client: TestClient, payload: dict
-):
+def test_create_ticket_rejects_invalid_payload(client: TestClient, payload: dict):
     response = client.post("/tickets", json=payload)
 
     assert response.status_code == 422
@@ -80,3 +80,57 @@ def test_get_ticket_returns_404_for_unknown_id(client: TestClient):
     response = client.get("/tickets/not-found")
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("status", ["open", "in_progress", "resolved"])
+def test_update_ticket_status_records_audit(
+    client: TestClient, monkeypatch, tmp_path, status: str
+):
+    created = create_ticket(client)
+    database_path = tmp_path / "tickets.db"
+    monkeypatch.setenv("TICKET_DB", str(database_path))
+
+    response = client.patch(f"/tickets/{created['id']}/status", json={"status": status})
+
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated == {**created, "status": status}
+
+    with sqlite3.connect(database_path) as connection:
+        audit_rows = connection.execute(
+            """
+            SELECT ticket_id, old_status, new_status
+            FROM audit
+            """
+        ).fetchall()
+    assert audit_rows == [(created["id"], "open", status)]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"status": "closed"},
+        {"status": 1},
+    ],
+)
+def test_update_ticket_status_rejects_invalid_payload(
+    client: TestClient, payload: dict, tmp_path
+):
+    created = create_ticket(client)
+
+    response = client.patch(f"/tickets/{created['id']}/status", json=payload)
+
+    assert response.status_code == 422
+    with sqlite3.connect(tmp_path / "tickets.db") as connection:
+        audit_count = connection.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+    assert audit_count == 0
+
+
+def test_update_ticket_status_returns_404_without_audit(client: TestClient, tmp_path):
+    response = client.patch("/tickets/not-found/status", json={"status": "resolved"})
+
+    assert response.status_code == 404
+    with sqlite3.connect(tmp_path / "tickets.db") as connection:
+        audit_count = connection.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+    assert audit_count == 0
